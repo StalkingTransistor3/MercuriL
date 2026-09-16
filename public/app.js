@@ -1,10 +1,14 @@
 /* global maplibregl, googleishStyle, sensorDisplay */
 (() => {
   const $ = (id) => document.getElementById(id);
+  const selectedScenario = new URLSearchParams(location.search).get('scenario') || '';
+  document.querySelectorAll('[data-scenario]').forEach((link) => {
+    if (link.dataset.scenario === selectedScenario) link.setAttribute('aria-current', 'page');
+  });
 
   // ---------- state ----------
   const state = {
-    mode: new URLSearchParams(location.search).has('device') ? 'mercuril' : 'today',
+    mode: selectedScenario === 'dungog' || new URLSearchParams(location.search).has('device') ? 'mercuril' : 'today',
     focusedDevice: false,
     from: null, // { lon, lat, label }
     to: null,
@@ -310,9 +314,9 @@
       if (seq !== routeSeq) return;
       if (!data.ok) throw new Error('Routing unavailable');
       state.route = data;
-      drawRoute(data);
       renderRouteCard(data);
       renderAlerts(data);
+      drawRoute(data);
     } catch (_) {
       if (seq !== routeSeq) return;
       state.route = null;
@@ -350,6 +354,18 @@
         .addTo(map);
   }
 
+  function mapPadding() {
+    const phone = matchMedia('(max-width: 640px)').matches;
+    const panel = $('panel').getBoundingClientRect();
+    const alert = document.querySelector('.alert.show')?.getBoundingClientRect();
+    return {
+      top: phone ? Math.min(panel.bottom + 16, innerHeight * .55) : 90,
+      bottom: Math.min(alert ? alert.height + 24 : 120, innerHeight * .25),
+      left: phone ? 35 : Math.min(panel.right + 24, innerWidth * .4),
+      right: 35,
+    };
+  }
+
   function fitTo(coords) {
     if (!coords?.length) return;
     let w = 180, s = 90, e = -180, n = -90;
@@ -357,7 +373,7 @@
       w = Math.min(w, lon); e = Math.max(e, lon);
       s = Math.min(s, lat); n = Math.max(n, lat);
     }
-    map.fitBounds([[w, s], [e, n]], { padding: { top: 90, bottom: 120, left: 60, right: 60 }, duration: 900 });
+    map.fitBounds([[w, s], [e, n]], { padding: mapPadding(), duration: 900 });
   }
 
   function fmtDur(min) {
@@ -581,7 +597,7 @@
     // argument the pins are there to make.
     if (scenario === 'dungog') {
       map.fitBounds(DUNGOG.bounds, {
-        padding: { top: 80, bottom: 110, left: 50, right: 50 },
+        padding: mapPadding(),
         duration: 0,
       });
       return;
@@ -597,10 +613,10 @@
     fetchRoute();
   }
 
-  // On phones, dock the mode toggle and the feed counter into the panel under
+  // On phones and narrow tablets, dock the mode toggle and feed counter under
   // the search box. Order matters — toggle first, counter beneath it.
   function dockToggle() {
-    const phone = matchMedia('(max-width: 640px)').matches;
+    const phone = matchMedia('(max-width: 1000px)').matches;
     for (const id of ['modetoggle', 'feedstat']) {
       const el = $(id);
       if (phone) $('panel').appendChild(el);
