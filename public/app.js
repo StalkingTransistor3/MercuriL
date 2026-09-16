@@ -524,9 +524,13 @@
   }
 
   attachAutocomplete($('searchInput'), (r) => {
-    map.flyTo({ center: [r.lon, r.lat], zoom: 12.5, duration: 1200 });
     state.to = { lon: r.lon, lat: r.lat, label: r.label };
-    setMarkers();
+    $('toInput').value = r.label;
+    if (state.from) fetchRoute();
+    else {
+      map.flyTo({ center: [r.lon, r.lat], zoom: 12.5, duration: 1200 });
+      setMarkers();
+    }
   });
   attachAutocomplete($('fromInput'), (r) => {
     state.from = { lon: r.lon, lat: r.lat, label: r.label };
