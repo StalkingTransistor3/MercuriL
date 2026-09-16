@@ -358,9 +358,10 @@
     const phone = matchMedia('(max-width: 640px)').matches;
     const panel = $('panel').getBoundingClientRect();
     const alert = document.querySelector('.alert.show')?.getBoundingClientRect();
+    const legend = document.querySelector('.sensor-legend').getBoundingClientRect();
     return {
       top: phone ? Math.min(panel.bottom + 16, innerHeight * .55) : 90,
-      bottom: Math.min(alert ? alert.height + 24 : 120, innerHeight * .25),
+      bottom: Math.min(Math.max(alert ? alert.height + 24 : 120, phone ? innerHeight - legend.top + 12 : 0), innerHeight * .4),
       left: phone ? 35 : Math.min(panel.right + 24, innerWidth * .4),
       right: 35,
     };
@@ -610,6 +611,11 @@
     $('searchbox').classList.add('hidden');
     $('fromInput').value = PITCH.from.label;
     $('toInput').value = PITCH.to.label;
+    // Keep more map visible on phones. Directions still opens both filled inputs.
+    if (matchMedia('(max-width: 640px)').matches) {
+      $('dirbox').classList.add('hidden');
+      $('searchbox').classList.remove('hidden');
+    }
     fetchRoute();
   }
 
@@ -624,7 +630,13 @@
     }
   }
   dockToggle();
-  addEventListener('resize', dockToggle);
+  addEventListener('resize', () => {
+    dockToggle();
+    if (!map?.getSource('route')) return;
+    map.resize();
+    if (state.route) fitTo(state.route.coords);
+    else if (selectedScenario === 'dungog') map.fitBounds(DUNGOG.bounds, { padding: mapPadding(), duration: 0 });
+  });
 
   // Deliberately not inside the map's load handler: the feed evidence is the
   // argument, and it has to survive a judge on a laptop where WebGL doesn't.
