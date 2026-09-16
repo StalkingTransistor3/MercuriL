@@ -429,6 +429,7 @@ body {
   .alert.show { transform: translateY(0); }
 }
 @media (max-width: 1000px) {
+  .scenarios, .sensor-legend { display: none; }
   /* docked into #panel by app.js on small screens */
   .modetoggle {
     position: static;

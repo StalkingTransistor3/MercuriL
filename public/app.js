@@ -361,9 +361,9 @@
     const legend = document.querySelector('.sensor-legend').getBoundingClientRect();
     return {
       top: phone ? Math.min(panel.bottom + 16, innerHeight * .55) : 90,
-      bottom: Math.min(Math.max(alert ? alert.height + 24 : 120, phone ? innerHeight - legend.top + 12 : 0), innerHeight * .4),
+      bottom: Math.min(Math.max(alert ? alert.height + 24 : 120, phone && legend.height ? innerHeight - legend.top + 12 : 0), innerHeight * .4),
       left: phone ? 35 : Math.min(panel.right + 24, innerWidth * .4),
-      right: 35,
+      right: phone ? 65 : 35,
     };
   }
 
