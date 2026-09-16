@@ -440,7 +440,7 @@ body {
   }
   .modetoggle button { padding: 8px 13px; font-size: 12.5px; }
   .feedstat {
-    display: grid;
+    display: none;
     grid-template-columns: max-content max-content 1px max-content max-content;
     justify-content: center;
     position: static;
