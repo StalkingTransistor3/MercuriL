@@ -17,6 +17,7 @@
     popup: null,
     popupSensorId: null,
     route: null, // last route response
+    routing: false,
     pulse: 0,
   };
 
@@ -241,7 +242,7 @@
       if (state.route) {
         for (const k of ['hazards', 'avoided']) if (state.route[k]) state.route[k] = state.route[k].map((s) =>
           data.features.find((f) => f.properties.id === s.id)?.properties || s);
-        renderAlerts(state.route);
+        if (!state.routing) renderAlerts(state.route);
       }
       const fp = data.features
         .map((f) => `${f.properties.id}:${f.properties.state}:${f.properties.deployment}:${f.geometry.coordinates.join(',')}`)
@@ -308,6 +309,12 @@
   async function fetchRoute() {
     const seq = ++routeSeq;
     const { from, to } = state;
+    state.routing = true;
+    $('routecard').classList.remove('hidden');
+    $('routecard').setAttribute('aria-busy', 'true');
+    $('rcTime').textContent = 'Calculating…';
+    $('rcSub').textContent = `${from.label} → ${to.label}`;
+    $('rcNote').textContent = state.mode === 'mercuril' ? 'Finding a route around flooded crossings…' : 'Loading comparison route…';
     try {
       const url = `/api/route?from=${from.lon},${from.lat}&to=${to.lon},${to.lat}&mode=${state.mode}`;
       const data = await (await fetch(url)).json();
@@ -320,12 +327,18 @@
     } catch (_) {
       if (seq !== routeSeq) return;
       state.route = null;
+      $('rcTime').textContent = 'Unavailable';
       $('rcNote').textContent = 'Route update unavailable';
       $('alertGhost').classList.remove('show');
       $('adTitle').textContent = '⚠ Route update unavailable';
       $('adBody').textContent = 'The displayed route may cross a newly reported closure. Sensor avoidance has not been verified.';
       $('adSub').textContent = 'Check the labelled map warnings and current reports.';
       $('alertDanger').classList.add('show');
+    } finally {
+      if (seq === routeSeq) {
+        state.routing = false;
+        $('routecard').setAttribute('aria-busy', 'false');
+      }
     }
   }
 
@@ -336,7 +349,8 @@
     });
     map.getSource('route').setData(line(r.coords));
     map.getSource('baseline').setData(r.baseline ? line(r.baseline.coords) : EMPTY);
-    fitTo(r.coords);
+    // Frame the dashed comparison and the alternate together.
+    fitTo([...r.coords, ...(r.baseline?.coords || [])]);
     setMarkers();
   }
 
@@ -638,7 +652,7 @@
     dockToggle();
     if (!map?.getSource('route')) return;
     map.resize();
-    if (state.route) fitTo(state.route.coords);
+    if (state.route) fitTo([...state.route.coords, ...(state.route.baseline?.coords || [])]);
     else if (selectedScenario === 'dungog') map.fitBounds(DUNGOG.bounds, { padding: mapPadding(), duration: 0 });
   });
 
