@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#283648">
+  <title>Fluctor | Device telemetry</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap">
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="/devices.css">
+  <script src="/session.js" defer></script>
+  <script src="/device-charts.js" defer></script>
+  <script src="/devices.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#device-content">Skip to readings</a>
+  <main class="devices-wrap">
+    <header class="head devices-header">
+      <div>
+        <a class="brand" href="/">Fluctor</a>
+        <h1>Device telemetry</h1>
+      </div>
+      <nav aria-label="Main navigation">
+        <a href="/">Map</a>
+        <a href="/telemetry">Legacy telemetry</a>
+      </nav>
+    </header>
+
+    <div class="device-controls">
+      <div class="device-picker">
+        <label for="device-select">Device</label>
+        <select id="device-select" disabled><option>Loading devices…</option></select>
+      </div>
+      <fieldset class="window-controls">
+        <legend>Chart window</legend>
+        <div id="time-windows" class="window-buttons">
+          <button type="button" data-window="6h" aria-pressed="false">6 h</button>
+          <button type="button" data-window="24h" aria-pressed="true">24 h</button>
+          <button type="button" data-window="7d" aria-pressed="false">7 d</button>
+          <button type="button" data-window="all" aria-pressed="false">All</button>
+        </div>
+      </fieldset>
+      <button type="button" id="refresh-button" class="secondary-button">Refresh</button>
+    </div>
+
+    <p id="load-status" class="load-status" role="status">Connecting…</p>
+    <div id="request-error" class="notice error-notice" role="alert" hidden></div>
+    <div id="empty-devices" class="empty-state" hidden>No devices have been provisioned.</div>
+
+    <div id="device-content" tabindex="-1" hidden>
+      <section class="contact-card" aria-labelledby="site-name">
+        <div>
+          <h2 id="site-name"></h2>
+          <p id="device-identity" class="muted"></p>
+        </div>
+        <div class="last-heard">
+          <span class="metric-label">Last heard</span>
+          <strong id="heard-age">No reports received</strong>
+          <span id="heard-at" class="muted"></span>
+        </div>
+        <div>
+          <strong id="contact-state" class="contact-state" aria-live="polite"></strong>
+          <p id="contact-rule" class="muted"></p>
+        </div>
+      </section>
+
+      <p id="latest-time" class="section-note"></p>
+      <section class="metrics" aria-label="Latest received observation">
+        <article class="metric">
+          <h2>Depth</h2><p id="latest-depth" class="metric-value">Unavailable</p>
+          <p id="depth-note" class="metric-note"></p>
+        </article>
+        <article class="metric">
+          <h2>Surface velocity</h2><p id="latest-velocity" class="metric-value">Unavailable</p>
+          <p id="velocity-note" class="metric-note"></p>
+        </article>
+        <article class="metric">
+          <h2>Unit discharge q</h2><p id="latest-q" class="metric-value">Unavailable</p>
+          <p class="metric-note">Estimated mean speed × water depth</p>
+        </article>
+        <article class="metric">
+          <h2>Total discharge Q</h2><p id="latest-Q" class="metric-value">Unavailable</p>
+          <p id="flow-note" class="metric-note"></p>
+        </article>
+        <article class="metric">
+          <h2>Depth × hazard speed</h2><p id="latest-dv" class="metric-value">Unavailable</p>
+          <p id="dv-note" class="metric-note"></p>
+        </article>
+        <article class="metric hazard-metric">
+          <h2>Hazard classification</h2><p id="latest-hazard" class="metric-value">Unavailable</p>
+          <p id="hazard-note" class="metric-note"></p>
+        </article>
+      </section>
+
+      <section class="chart-section" aria-labelledby="charts-heading">
+        <div class="section-header">
+          <h2 id="charts-heading">Observation history</h2>
+          <span id="history-count" class="muted"></span>
+        </div>
+        <p class="section-note">All charts use Australia/Sydney time. Lines break at missing values, sequence discontinuities, boot changes and gaps longer than 1.5 reporting intervals. Dots show isolated observations.</p>
+        <div class="chart-card">
+          <h3>Signed depth <span class="muted">m</span></h3>
+          <div id="depth-chart" class="chart"></div>
+        </div>
+        <div class="chart-card">
+          <h3>Signed surface velocity <span class="muted">m/s</span></h3>
+          <div id="velocity-chart" class="chart"></div>
+        </div>
+        <div class="chart-card">
+          <div class="section-header">
+            <h3 id="flow-chart-heading">Estimated unit discharge</h3>
+            <label class="flow-selector" for="flow-series">Flow series
+              <select id="flow-series">
+                <option value="q">q · m²/s</option>
+                <option value="Q">Q · m³/s</option>
+              </select>
+            </label>
+          </div>
+          <div id="flow-chart" class="chart"></div>
+        </div>
+      </section>
+
+      <section class="health-card" aria-labelledby="health-heading">
+        <h2 id="health-heading">Device health</h2>
+        <dl id="health-values" class="health-values"></dl>
+        <p id="sequence-summary" class="section-note"></p>
+        <details>
+          <summary>Observed restarts in this window</summary>
+          <div id="restart-history" class="table-scroll"></div>
+        </details>
+      </section>
+
+      <section class="settings-card" aria-labelledby="settings-heading">
+        <div class="section-header">
+          <h2 id="settings-heading">Site calibration</h2>
+          <span id="settings-version" class="muted"></span>
+        </div>
+        <p id="calibration-note" class="section-note"></p>
+        <dl id="settings-summary" class="settings-summary"></dl>
+        <p id="settings-permission" class="section-note">Checking settings access…</p>
+        <form id="settings-form" hidden>
+          <div class="settings-fields">
+            <label for="velocity-index">Velocity index k
+              <input id="velocity-index" name="velocity_index" type="number" step="any" required aria-describedby="index-help">
+              <small id="index-help">Positive surface-to-mean coefficient. Requires site calibration.</small>
+            </label>
+            <label for="crossing-width">Crossing width in metres
+              <input id="crossing-width" name="crossing_width_m" type="number" step="any" aria-describedby="width-help">
+              <small id="width-help">Optional. Used for Q when the survey table is empty.</small>
+            </label>
+            <label for="dry-threshold">Dry threshold in millimetres
+              <input id="dry-threshold" name="dry_threshold_mm" type="number" min="0" step="any" required>
+            </label>
+            <label for="hazard-basis">Hazard velocity basis
+              <select id="hazard-basis" name="hazard_velocity_basis">
+                <option value="surface">Surface speed</option>
+                <option value="depth-averaged">Estimated depth-averaged speed</option>
+              </select>
+            </label>
+            <label for="expected-interval">Expected reporting interval in minutes
+              <input id="expected-interval" name="expected_interval_min" type="number" min="1" max="60" step="1" required>
+            </label>
+          </div>
+          <label class="survey-label" for="depth-area-table">Depth–area survey table as JSON</label>
+          <textarea id="depth-area-table" name="depth_area_table" rows="6" spellcheck="false" aria-describedby="survey-help"></textarea>
+          <p id="survey-help" class="section-note">Optional array of objects with depth_m and area_m2. Begin with {"depth_m": 0, "area_m2": 0}, then supply increasing depths and nondecreasing areas. At least two points are required. Q is unavailable beyond the surveyed depth.</p>
+          <div class="form-actions">
+            <button type="submit" id="save-settings" class="primary-button">Save calibration</button>
+            <button type="button" id="reload-settings" class="secondary-button">Reload saved values</button>
+            <p id="settings-message" role="status"></p>
+          </div>
+        </form>
+      </section>
+
+      <details class="records-card">
+        <summary>Readings table</summary>
+        <p id="records-note" class="section-note"></p>
+        <div id="readings-table" class="table-scroll"></div>
+      </details>
+    </div>
+
+    <footer class="devices-footer">
+      <p>Flow values are calibration-dependent estimates. Hazard classes follow the selected velocity basis and AIDR 2017 Guideline 7-3. Local conditions and measurement uncertainty remain relevant.</p>
+      <a href="https://knowledge.aidr.org.au/media/3518/adr-guideline-7-3.pdf#page=19" target="_blank" rel="noopener noreferrer">AIDR classification limits</a>
+    </footer>
+  </main>
+</body>
+</html>

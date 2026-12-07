@@ -243,6 +243,10 @@ node server.js         # first boot ingests ~103k NSW records (~40 s)
 
 ## Deploy (Railway)
 
+Fluctor Mk 2 devices use the authenticated `/devices` dashboard and the separate
+`POST /api/v1/readings` ingest contract. Provisioning, settings, storage and modem
+transport requirements are documented in [Mk 2 telemetry](hardware/MK2-INGEST.md).
+
 1. Push to `main` — Railway auto-deploys (nixpacks, `npm start`).
 2. Variables: `DATABASE_URL` (Neon pooled connection string), `ADMIN_KEY`.
 3. `postinstall` vendors MapLibre into `public/vendor/`. Schema auto-creates on boot.

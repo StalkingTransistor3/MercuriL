@@ -13,6 +13,7 @@ const { route } = require('./lib/routing');
 const { number: tnum, judgement, presentation, projectReport, reconcileAssessments } = require('./lib/sensor-state');
 const { assessReport } = require('./lib/flood-assessment');
 const { installAuth } = require('./lib/auth');
+const { installDeviceTelemetry } = require('./lib/device-telemetry-http');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -63,6 +64,7 @@ app.use(
 // Gate pages, assets and data before parsers/static serving. Device POSTs keep
 // their existing authentication and raw-payload retention behavior.
 installAuth(app, getPool);
+installDeviceTelemetry(app, getPool);
 
 // /api/raw must see the body as untouched bytes, and must be mounted BEFORE
 // the JSON parser: express.json 400s on malformed JSON, and the whole point

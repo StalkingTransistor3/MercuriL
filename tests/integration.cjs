@@ -79,6 +79,7 @@ const route = (mode, suffix = '') => api(`/api/route?from=151.7,-32.4&to=151.8,-
     const passwordHash = await hashPassword(loginPassword);
     await db.query("INSERT INTO app_users(username,password_hash,access_status,is_admin) VALUES ('fixture-user',$1,'approved',false),('admin',$1,'approved',true)", [passwordHash]);
     let sessionCookie;
+    if (!process.argv.includes('--mk2-only')) {
     await check('all application pages, assets and read APIs require authentication', async () => {
       for (const p of ['/', '/index.html', '/admin', '/admin.html', '/telemetry', '/telemetry.html', '/net', '/net.html', '/app.js', '/vendor/maplibre-gl.js']) {
         const r = await nativeFetch(base + p, { redirect: 'manual' });
@@ -318,7 +319,10 @@ const route = (mode, suffix = '') => api(`/api/route?from=151.7,-32.4&to=151.8,-
       assert.equal(r.status, 400); assert.ok((await r.json()).kept);
       assert.ok((await db.query('SELECT count(*)::int n FROM raw_hooks')).rows[0].n >= 4);
     });
-    if (process.argv.includes('--browser')) {
+    }
+    const mk2 = require('./device-telemetry-integration.cjs');
+    const mk2Fixtures = await mk2.verifyDeviceTelemetry({ db, base, check });
+    if (process.argv.includes('--browser') && !process.argv.includes('--mk2-only')) {
       await check('desktop/mobile map, live popup and admin labels render', async () => {
         const { chromium } = require('/root/1000-projects-landing-page/node_modules/playwright-core');
         browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
@@ -335,16 +339,23 @@ const route = (mode, suffix = '') => api(`/api/route?from=151.7,-32.4&to=151.8,-
         await page.locator('#password').fill(loginPassword);
         // Local basemap for deterministic WebGL verification, no tile requests.
         await page.route('**/map-style.js', (r) => r.fulfill({ contentType: 'application/javascript', body: 'async function googleishStyle(){return {version:8,sources:{},layers:[{id:"background",type:"background",paint:{"background-color":"#212c3b"}}]}}' }));
+        await page.route('**/app.js', (r) => r.fulfill({ contentType: 'application/javascript',
+          body: require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/app.js'), 'utf8')
+            .replace('map = new maplibregl.Map', 'map = window.fixtureMap = new maplibregl.Map') }));
         await page.locator('#submit').click();
         await page.waitForURL(base + '/?scenario=dungog');
         await page.locator('#btnMerc').click();
         await page.waitForFunction(() => document.getElementById('sensorCounts').textContent.includes('installed'));
-        await page.waitForTimeout(500);
-        // Exercise the actual MapLibre click listener on the rendered closure.
+        await page.evaluate(() => window.fixtureMap.jumpTo({ center: [151.75, -32.4], zoom: 14,
+          padding: { top: 240, bottom: 0, left: 220, right: 0 } }));
+        await page.waitForFunction(() => window.fixtureMap.queryRenderedFeatures(window.fixtureMap.project([151.75, -32.4]),
+          { layers: ['sensor-closure-ring'] }).some((feature) => feature.properties.device_id === 'fixture-field'));
+        // Project the fixture instead of depending on a hard-coded screen pixel.
         await page.evaluate(() => {
           const canvas = document.querySelector('.maplibregl-canvas');
-          // Fit bounds is fixed for the Dungog scenario at this viewport.
-          canvas.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 930, clientY: 265 }));
+          const point = window.fixtureMap.project([151.75, -32.4]);
+          const bounds = canvas.getBoundingClientRect();
+          canvas.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: bounds.left + point.x, clientY: bounds.top + point.y }));
         });
         await page.waitForSelector('.maplibregl-popup');
         assert.match(await page.locator('.maplibregl-popup').innerText(), /KEEP ROAD CLOSED/);
@@ -378,6 +389,12 @@ const route = (mode, suffix = '') => api(`/api/route?from=151.7,-32.4&to=151.8,-
         await page.waitForURL('**/login?next=**');
       });
     }
+    if (process.argv.includes('--browser') && !browser) {
+      const { chromium } = require('/root/1000-projects-landing-page/node_modules/playwright-core');
+      browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+    }
+    if (browser) await check('Mk 2 graphs, automatic polling, quiet states and admin calibration work in the browser', () =>
+      mk2.verifyDeviceBrowser({ browser, base, loginPassword, fixtures: mk2Fixtures }));
     await check('login rate limiting bounds repeated guesses', async () => {
       let response;
       for (let i = 0; i < 11; i++) response = await login('bad', { headers: { 'X-Forwarded-For': '192.0.2.123' } });
