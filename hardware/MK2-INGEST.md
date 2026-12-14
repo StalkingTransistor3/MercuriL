@@ -31,7 +31,7 @@ For a separate deployment, set `FLUCTOR_INGEST_URL` to its exact HTTPS ingest UR
 
 The device timestamp is used only when it parses as UTC and differs from the server receive time by at most five minutes. Otherwise the graph uses receive time and the original `ts` remains stored. This includes null, malformed and implausible device times.
 
-Authentication, insertion and contact update run in one atomic database statement. The connection wait is bounded at two seconds and the ingestion query at six seconds. No flow or hazard computation runs in the ingest request. A lost success response can be retried safely with the same identity tuple.
+Authentication, insertion and contact update run in one atomic database statement. The dedicated ingestion pool allows two connections, bounds the connection wait at two seconds and bounds the ingestion query at six seconds. Account and dashboard requests use a separate five-connection pool with a ten-second connection allowance. No flow or hazard computation runs in the ingest request. A lost success response can be retried safely with the same identity tuple.
 
 ## Device dashboard
 

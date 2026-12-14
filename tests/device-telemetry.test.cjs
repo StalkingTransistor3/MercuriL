@@ -114,7 +114,11 @@ test('An ingestion persistence failure returns a short 503 without computing der
   const { installDeviceTelemetry } = require('../lib/device-telemetry-http');
   const app = express();
   let queries = 0;
-  installDeviceTelemetry(app, () => ({ query: async (query) => {
+  let interactiveQueries = 0;
+  installDeviceTelemetry(app, () => ({ query: async () => {
+    interactiveQueries++;
+    return { rows: [] };
+  } }), () => ({ query: async (query) => {
     queries++;
     assert.equal(query.query_timeout, 6000);
     throw new Error('Simulated persistence outage');
@@ -128,6 +132,11 @@ test('An ingestion persistence failure returns a short 503 without computing der
     });
     assert.equal(response.status, 503);
     assert.equal(await response.text(), '');
+    assert.equal(queries, 1);
+    assert.equal(interactiveQueries, 0);
+    const devices = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/devices`);
+    assert.equal(devices.status, 200);
+    assert.equal(interactiveQueries, 1);
     assert.equal(queries, 1);
   } finally { await new Promise((resolve) => server.close(resolve)); }
 });

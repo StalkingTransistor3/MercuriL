@@ -7,7 +7,7 @@ const rateLimit = require('express-rate-limit');
 const path = require('path');
 const crypto = require('crypto');
 
-const { getPool, initDb } = require('./lib/db');
+const { getPool, getIngestPool, initDb } = require('./lib/db');
 const { runEtl, scheduleEtl } = require('./lib/etl');
 const { route } = require('./lib/routing');
 const { number: tnum, judgement, presentation, projectReport, reconcileAssessments } = require('./lib/sensor-state');
@@ -64,7 +64,7 @@ app.use(
 // Gate pages, assets and data before parsers/static serving. Device POSTs keep
 // their existing authentication and raw-payload retention behavior.
 installAuth(app, getPool);
-installDeviceTelemetry(app, getPool);
+installDeviceTelemetry(app, getPool, getIngestPool);
 
 // /api/raw must see the body as untouched bytes, and must be mounted BEFORE
 // the JSON parser: express.json 400s on malformed JSON, and the whole point
